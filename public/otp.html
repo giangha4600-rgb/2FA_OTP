@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Xác thực OTP</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <div class="container">
+      <h2>Xác thực OTP</h2>
+
+      <p>Mã OTP đã được gửi tới email của bạn.</p>
+
+      <p id="message" style="color: red; font-weight: bold"></p>
+
+      <form action="/verify-otp" method="POST" id="otpForm">
+        <input
+          type="text"
+          name="otp"
+          id="otpInput"
+          placeholder="Nhập OTP 6 số"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          required
+        />
+
+        <p>
+          OTP hết hạn sau:
+          <span id="timer">02:00</span>
+        </p>
+
+        <button type="submit" id="verifyBtn">Xác nhận OTP</button>
+      </form>
+
+      <br />
+
+      <a href="/resend-otp" id="resendBtn" style="display: none">
+        Gửi lại OTP
+      </a>
+    </div>
+
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const msg = params.get("msg");
+      const messageBox = document.getElementById("message");
+      const resendBtn = document.getElementById("resendBtn");
+      const verifyBtn = document.getElementById("verifyBtn");
+      const otpInput = document.getElementById("otpInput");
+      const timer = document.getElementById("timer");
+
+      // ====================== 
+      // Hiển thị thông báo lỗi
+      // ======================
+
+      if (msg === "wrong_otp") {
+        const attempts = parseInt(params.get("attempts")) || 1;
+        const remaining = 3 - attempts;
+
+        if (remaining > 0) {
+          messageBox.innerText = `❌ Mã OTP không chính xác (còn ${remaining} lần thử)`;
+        } else {
+          messageBox.innerText = "🚫 Bạn đã nhập sai quá 3 lần, vui lòng gửi lại OTP mới";
+          verifyBtn.disabled = true;
+          otpInput.disabled = true;
+        }
+        // Hiện nút gửi lại ngay từ lần sai đầu tiên
+        resendBtn.style.display = "inline-block";
+      }
+
+      if (msg === "expired") {
+        messageBox.innerText = "⌛ OTP đã hết hạn";
+        resendBtn.style.display = "inline-block";
+        verifyBtn.disabled = true;
+        otpInput.disabled = true;
+      }
+
+      if (msg === "too_many_attempts") {
+        messageBox.innerText = "🚫 Bạn đã nhập sai quá 3 lần, vui lòng gửi lại OTP mới";
+        // Khóa form, bắt buộc phải gửi lại
+        resendBtn.style.display = "inline-block";
+        verifyBtn.disabled = true;
+        otpInput.disabled = true;
+      }
+
+      if (msg === "not_found") {
+        messageBox.innerText = "❌ Không tìm thấy OTP";
+      }
+
+      if (msg === "server_error") {
+        messageBox.innerText = "⚠️ Lỗi máy chủ";
+      }
+
+      // ======================
+      // Đếm ngược OTP (dùng thời gian thực từ server)
+      // ======================
+
+      // Nếu server truyền expire timestamp thì dùng, không thì mặc định 2 phút
+      const expireParam = params.get("expire");
+      const expireTime = expireParam ? parseInt(expireParam) : Date.now() + 120000;
+
+      const countdown = setInterval(() => {
+        const timeLeft = Math.floor((expireTime - Date.now()) / 1000);
+
+        if (timeLeft <= 0) {
+          clearInterval(countdown);
+          timer.innerText = "OTP đã hết hạn";
+          resendBtn.style.display = "inline-block";
+          verifyBtn.disabled = true;
+          otpInput.disabled = true;
+          messageBox.innerText = "⌛ OTP đã hết hạn, hãy gửi lại OTP mới";
+          return;
+        }
+
+        let minutes = Math.floor(timeLeft / 60);
+        let seconds = timeLeft % 60;
+        timer.innerText =
+          String(minutes).padStart(2, "0") +
+          ":" +
+          String(seconds).padStart(2, "0");
+      }, 1000);
+
+      // ======================
+      // Chỉ cho nhập số
+      // ======================
+
+      otpInput.addEventListener("input", function () {
+        this.value = this.value.replace(/\D/g, "");
+      });
+    </script>
+  </body>
+</html>
